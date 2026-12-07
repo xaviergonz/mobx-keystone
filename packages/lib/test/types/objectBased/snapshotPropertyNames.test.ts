@@ -1,13 +1,13 @@
 import { fromSnapshot, getSnapshot, Model, model, objectMap, tProp, types } from "../../../src"
 import { resolveTypeChecker } from "../../../src/types/resolveTypeChecker"
-import { TypeChecker, TypeCheckerBaseType } from "../../../src/types/TypeChecker"
+import { TypeChecker, TypeCheckerBaseType, TypeInfo } from "../../../src/types/TypeChecker"
 import { getMobxVersion } from "../../../src/utils"
 
 const processedType = new TypeChecker(
   TypeCheckerBaseType.Any,
   () => null,
   () => "processed",
-  () => undefined as never,
+  (t) => new TypeInfo(t),
   () => processedType,
   (value) => ({ value }),
   (value) => value.value
@@ -26,6 +26,32 @@ test.each([
   const output = checker.toSnapshotProcessor(processed)
   expect(Object.getPrototypeOf(output)).toBe(Object.prototype)
   expect(output).toEqual(input)
+})
+
+test("objectMap snapshot processors preserve an own __proto__ entry in both directions", () => {
+  const checker = resolveTypeChecker(types.objectMap(processedType as never))
+  const items: Record<string, unknown> = {}
+  Object.defineProperty(items, "__proto__", {
+    value: 123,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+  items.a = 456
+
+  const processed = checker.fromSnapshotProcessor({ items }) as { items: Record<string, unknown> }
+  expect(Object.getPrototypeOf(processed.items)).toBe(Object.prototype)
+  expect(Object.keys(processed.items)).toEqual(["__proto__", "a"])
+  expect(Object.getOwnPropertyDescriptor(processed.items, "__proto__")?.value).toEqual({
+    value: 123,
+  })
+  expect(processed.items.a).toEqual({ value: 456 })
+
+  const output = checker.toSnapshotProcessor(processed) as { items: Record<string, unknown> }
+  expect(Object.getPrototypeOf(output.items)).toBe(Object.prototype)
+  expect(Object.keys(output.items)).toEqual(["__proto__", "a"])
+  expect(Object.getOwnPropertyDescriptor(output.items, "__proto__")?.value).toBe(123)
+  expect(output.items.a).toBe(456)
 })
 
 test.skipIf(getMobxVersion() === 4)(
