@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed `types.objectMap` losing an entry named `__proto__` when the snapshot processors of its value type copy the items (e.g. `types.objectMap(types.model(M))`): `fromSnapshot` of a snapshot with such an entry failed with "unsupported snapshot". Untyped `ObjectMap`s, `types.record` and `types.object` already kept it.
+
 ## 2.4.3
 
 - Fixed `ExtendedModel` throwing "Cannot assign to read only property 'Symbol(Symbol.metadata)'" when the base class uses standard decorators and decorator metadata is supported (natively or through a polyfill such as core-js) (#598). In non-strict builds such as the UMD one it didn't throw, but the subclass didn't get the base class's `Symbol.metadata`.
